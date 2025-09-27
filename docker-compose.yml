@@ -1,0 +1,53 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: resollect
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 5s
+      retries: 5
+
+  redis:
+    image: redis:7
+    ports:
+      - "6379:6379"
+
+  api:
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    depends_on:
+      - db
+      - redis
+    ports:
+      - "8000:8000"
+    volumes:
+      - data:/data
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@db:5432/resollect
+      REDIS_URL: redis://redis:6379/0
+      DATA_DIR: /data
+      BASE_URL: http://localhost:8000
+
+  worker:
+    build:
+      context: .
+      dockerfile: worker/Dockerfile
+    depends_on:
+      - redis
+      - db
+    volumes:
+      - data:/data
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@db:5432/resollect
+      REDIS_URL: redis://redis:6379/0
+      DATA_DIR: /data
+
+volumes:
+  data:
+  pgdata:
